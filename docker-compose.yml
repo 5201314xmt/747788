@@ -1,0 +1,20 @@
+﻿version: '3.8'
+
+services:
+  panel:
+    build: ./panel
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./config.json:/app/config.json
+    restart: unless-stopped
+    environment:
+      - FLASK_ENV=production
+
+  watcher:
+    build: ./watcher
+    volumes:
+      - ./config.json:/app/config.json
+    restart: unless-stopped
+    depends_on:
+      - panel

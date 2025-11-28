@@ -1,0 +1,21 @@
+﻿{
+  "scp_accounts": [],
+  "qbittorrent": {
+    "global_port": 9000,
+    "global_username": "admin",
+    "global_password": "adminadmin"
+  },
+  "vertex": {
+    "host": "127.0.0.1",
+    "port": 3000,
+    "username": "",
+    "password": ""
+  },
+  "telegram": {
+    "bot_token": "",
+    "chat_id": ""
+  },
+  "monitor": {
+    "check_interval": 60
+  }
+}

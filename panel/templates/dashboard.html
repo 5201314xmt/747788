@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Netcup VPS 集群监控 - 仪表盘</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Netcup VPS 集群监控</h1>
+            <nav>
+                <a href="/dashboard">📊 仪表盘</a>
+                <a href="/">⚙️ 配置</a>
+            </nav>
+        </header>
+        <main>
+            <section class="overview-cards">
+                <div class="card">
+                    <h3>🖥️ 总 VPS</h3>
+                    <div class="value" id="total-count">-</div>
+                </div>
+                <div class="card">
+                    <h3>✅ 活跃</h3>
+                    <div class="value" id="active-count">-</div>
+                </div>
+                <div class="card">
+                    <h3>🚨 限速</h3>
+                    <div class="value" id="throttled-count">-</div>
+                </div>
+                <div class="card">
+                    <h3>📥 总下行</h3>
+                    <div class="value" id="total-dl-speed">-</div>
+                </div>
+                <div class="card">
+                    <h3>📤 总上行</h3>
+                    <div class="value" id="total-ul-speed">-</div>
+                </div>
+            </section>
+            <section class="vps-details">
+                <h2>VPS 详细状态</h2>
+                <div class="table-container">
+                    <table id="vps-table">
+                        <thead>
+                            <tr>
+                                <th>IP地址</th>
+                                <th>名称</th>
+                                <th>账号</th>
+                                <th>状态</th>
+                                <th>下行速率</th>
+                                <th>上行速率</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vps-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <div class="last-update">
+                最后更新: <span id="last-update">-</span>
+                <button onclick="refreshData()">🔄 刷新</button>
+            </div>
+        </main>
+    </div>
+    <script>
+        function formatSpeed(bytes) {
+            if (bytes === 0) return '0 B/s';
+            const k = 1024;
+            const sizes = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        function getStatusBadge(throttled, state) {
+            if (throttled) return '<span class="badge throttled">🚨 限速</span>';
+            if (state === 'downloading') return '<span class="badge active">✅ 下载中</span>';
+            if (state === 'paused') return '<span class="badge paused">⏸️ 暂停</span>';
+            return '<span class="badge unknown">❓ 未知</span>';
+        }
+        async function refreshData() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                document.getElementById('total-count').textContent = data.total_count;
+                document.getElementById('active-count').textContent = data.active_count;
+                document.getElementById('throttled-count').textContent = data.throttled_count;
+                document.getElementById('total-dl-speed').textContent = formatSpeed(data.total_dl_speed);
+                document.getElementById('total-ul-speed').textContent = formatSpeed(data.total_ul_speed);
+                const tbody = document.getElementById('vps-tbody');
+                tbody.innerHTML = '';
+                data.vps_details.forEach(vps => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${vps.ip}</td>
+                        <td>${vps.name}</td>
+                        <td>${vps.account}</td>
+                        <td>${getStatusBadge(vps.throttled, vps.state)}</td>
+                        <td>${formatSpeed(vps.dl_speed)}</td>
+                        <td>${formatSpeed(vps.ul_speed)}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+                document.getElementById('last-update').textContent = data.last_update;
+            } catch (error) {
+                console.error('刷新数据失败:', error);
+                alert('刷新数据失败: ' + error.message);
+            }
+        }
+        setInterval(refreshData, 5000);
+        window.addEventListener('load', refreshData);
+    </script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Netcup VPS 集群监控 - 配置</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔧 Netcup VPS 集群监控配置</h1>
+            <nav>
+                <a href="/dashboard">📊 仪表盘</a>
+                <a href="/">⚙️ 配置</a>
+            </nav>
+        </header>
+        <main>
+            <form id="config-form">
+                <section class="config-section">
+                    <h2>🔐 Netcup SCP 账号</h2>
+                    <div id="scp-accounts">
+                        <div class="account-group">
+                            <input type="text" name="scp_username" placeholder="SCP用户名" required>
+                            <input type="password" name="scp_password" placeholder="SCP密码" required>
+                            <button type="button" class="remove-account" onclick="removeAccount(this)">删除</button>
+                        </div>
+                    </div>
+                    <button type="button" onclick="addAccount()">+ 添加账号</button>
+                </section>
+                <section class="config-section">
+                    <h2>⚡ qBittorrent 统一配置</h2>
+                    <div class="form-group">
+                        <label>WebUI 端口:</label>
+                        <input type="number" name="qb_port" value="9000" required>
+                    </div>
+                    <div class="form-group">
+                        <label>用户名:</label>
+                        <input type="text" name="qb_username" value="admin" required>
+                    </div>
+                    <div class="form-group">
+                        <label>密码:</label>
+                        <input type="password" name="qb_password" value="adminadmin" required>
+                    </div>
+                </section>
+                <section class="config-section">
+                    <h2>📥 Vertex 配置</h2>
+                    <div class="form-group">
+                        <label>主机地址:</label>
+                        <input type="text" name="vertex_host" placeholder="127.0.0.1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>端口:</label>
+                        <input type="number" name="vertex_port" value="3000" required>
+                    </div>
+                    <div class="form-group">
+                        <label>用户名:</label>
+                        <input type="text" name="vertex_username" placeholder="可选">
+                    </div>
+                    <div class="form-group">
+                        <label>密码:</label>
+                        <input type="password" name="vertex_password" placeholder="可选">
+                    </div>
+                </section>
+                <section class="config-section">
+                    <h2>📱 Telegram 通知</h2>
+                    <div class="form-group">
+                        <label>Bot Token:</label>
+                        <input type="text" name="tg_token" placeholder="可选">
+                    </div>
+                    <div class="form-group">
+                        <label>Chat ID:</label>
+                        <input type="text" name="tg_chat_id" placeholder="可选">
+                    </div>
+                </section>
+                <section class="config-section">
+                    <h2>⏰ 监控设置</h2>
+                    <div class="form-group">
+                        <label>检测间隔 (秒):</label>
+                        <input type="number" name="check_interval" value="60" min="30" required>
+                    </div>
+                </section>
+                <button type="submit">💾 保存配置</button>
+            </form>
+            <div id="message" class="hidden"></div>
+        </main>
+    </div>
+    <script>
+        function addAccount() {
+            const container = document.getElementById('scp-accounts');
+            const div = document.createElement('div');
+            div.className = 'account-group';
+            div.innerHTML = `
+                <input type="text" name="scp_username" placeholder="SCP用户名" required>
+                <input type="password" name="scp_password" placeholder="SCP密码" required>
+                <button type="button" class="remove-account" onclick="removeAccount(this)">删除</button>
+            `;
+            container.appendChild(div);
+        }
+        function removeAccount(button) {
+            if (document.querySelectorAll('.account-group').length > 1) {
+                button.parentElement.remove();
+            }
+        }
+        document.getElementById('config-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const accounts = [];
+            
+            document.querySelectorAll('.account-group').forEach(group => {
+                const username = group.querySelector('input[name="scp_username"]').value;
+                const password = group.querySelector('input[name="scp_password"]').value;
+                if (username && password) {
+                    accounts.push({ username, password });
+                }
+            });
+            const config = {
+                scp_accounts: accounts,
+                qbittorrent: {
+                    global_port: parseInt(formData.get('qb_port')),
+                    global_username: formData.get('qb_username'),
+                    global_password: formData.get('qb_password')
+                },
+                vertex: {
+                    host: formData.get('vertex_host'),
+                    port: parseInt(formData.get('vertex_port')),
+                    username: formData.get('vertex_username'),
+                    password: formData.get('vertex_password')
+                },
+                telegram: {
+                    bot_token: formData.get('tg_token'),
+                    chat_id: formData.get('tg_chat_id')
+                },
+                monitor: {
+                    check_interval: parseInt(formData.get('check_interval'))
+                }
+            };
+            try {
+                const response = await fetch('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config)
+                });
+                const result = await response.json();
+                showMessage(result.message, result.status === 'success' ? 'success' : 'error');
+            } catch (error) {
+                showMessage('保存失败: ' + error.message, 'error');
+            }
+        });
+        function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = type;
+            messageEl.classList.remove('hidden');
+            
+            setTimeout(() => {
+                messageEl.classList.add('hidden');
+            }, 3000);
+        }
+        window.addEventListener('load', async () => {
+            try {
+                const response = await fetch('/api/config');
+                const config = await response.json();
+                
+                if (config.scp_accounts && config.scp_accounts.length > 0) {
+                    const container = document.getElementById('scp-accounts');
+                    container.innerHTML = '';
+                    
+                    config.scp_accounts.forEach(account => {
+                        const div = document.createElement('div');
+                        div.className = 'account-group';
+                        
+                        const usernameInput = document.createElement('input');
+                        usernameInput.type = 'text';
+                        usernameInput.name = 'scp_username';
+                        usernameInput.value = account.username;
+                        usernameInput.required = true;
+                        
+                        const passwordInput = document.createElement('input');
+                        passwordInput.type = 'password';
+                        passwordInput.name = 'scp_password';
+                        passwordInput.value = account.password;
+                        passwordInput.required = true;
+                        
+                        const removeBtn = document.createElement('button');
+                        removeBtn.type = 'button';
+                        removeBtn.className = 'remove-account';
+                        removeBtn.textContent = '删除';
+                        removeBtn.onclick = function() { removeAccount(this); };
+                        
+                        div.appendChild(usernameInput);
+                        div.appendChild(passwordInput);
+                        div.appendChild(removeBtn);
+                        container.appendChild(div);
+                    });
+                }
+            } catch (error) {
+                console.error('加载配置失败:', error);
+            }
+        });
+    </script>
+</body>
+</html>
